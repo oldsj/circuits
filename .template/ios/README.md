@@ -38,9 +38,54 @@ With the device plugged into another Mac that has Xcode, step 3 is this, and it 
 
 The first time, somebody has to be at the screen of the Mac that signs, unlocked, to let `codesign` use the key.
 
-`device.sh archive` builds and checks what TestFlight would get, and sends nothing. **`device.sh testflight` is unproven:** no
-app has been installed that way yet. The archive it uploads carries no entitlements, and nobody has checked that Apple's
-signing adds them, so an app with a capability may arrive without it.
+`device.sh archive` builds and checks what TestFlight would get, and sends nothing. Each app and extension in it carries the
+entitlements of its own target, because Apple's signing reads them from there.
+
+## Release it to TestFlight
+
+**Unproven:** no app has been installed this way yet.
+
+The bundle ID and the app must exist at Apple first. The owner makes them, once, and an App Store Connect API key with Admin
+access. Every release needs the owner's yes.
+
+- **From a Mac,** with what is on `main`: `.template/ios/device.sh testflight`. The key, `AuthKey_<ID>.p8`, goes in
+  `~/.appstoreconnect/private_keys` (mode 600, the folder 700), and its two IDs in `~/.config/app-store-connect.env`:
+  `ASC_KEY_ID=` and `ASC_ISSUER_ID=`. The script prints none of them.
+
+**Once on each phone:** TestFlight > the app > Automatic Updates. Then new builds install by themselves.
+
+**With a Watch app:** install the iPhone app first, then the Watch app from the iPhone app's page in TestFlight. Apple doesn't say
+that updates reach the Watch by themselves, so look there after a release.
+
+### When the app is too old
+
+The app's first screen has `.asksForUpdate()`, from `AppUpdate/` here. At the start, and each time the app comes back to the
+front, it reads `iphone.json` at `SERVER_URL`. When the app's build is lower than `oldest_build` there, one screen with an Update
+button covers the app. It deletes nothing and signs nobody out. Without a clear answer the app goes on as normal, and so does a
+development build, whose number isn't a time. The iPhone's part only: a Watch app needs its own way.
+
+- **Turn it on:** `SERVER_URL` in `Config/App.xcconfig`. `UPDATE_URL` there is what the button opens.
+- **Raise it** in the pull request that breaks older apps: `oldest_build` in `web/public/iphone.json` becomes the number of the
+  first build that works with the change. So the app comes first: merge its part, release it, and merge the server's part when
+  that build can be installed. A number that isn't a time, or lies in the future, counts as a typing mistake and does nothing.
+- **`iphone.json` must open without a sign-in,** or the app never gets an answer.
+
+### 90 days
+
+A TestFlight build stops 90 days after its upload. From day 76 on the app shows a line with the days left and the same button.
+Have a newer build in TestFlight by then, also when nothing has changed.
+
+### An app that was there before this
+
+Updates bring the files, and nothing changes until the app adds, by hand:
+
+1. In `project.yml`, for the app's target: `../.template/ios/AppUpdate` in `sources`, and `INFOPLIST_FILE: App/Info.plist` if it
+   has none. It needs iOS 18 or later.
+2. In that `Info.plist`: `ServerURL` with `$(SERVER_URL)`, and `UpdateURL` with `$(UPDATE_URL)`.
+3. In `Config/App.xcconfig`: `SERVER_URL =` and `UPDATE_URL =`. Two slashes start a comment there, so write
+   `https:/$()/app.example.com` and `itms-beta:/$()/beta.itunes.apple.com/v1/app/<Apple's number for the app>`.
+4. `.asksForUpdate()` on the first screen.
+5. On the server, at `/iphone.json`: `{ "oldest_build": 0 }`.
 
 ## What the app decides
 
@@ -49,8 +94,8 @@ In its `project.yml`:
 - **iPhone only, or iPad too:** `TARGETED_DEVICE_FAMILY`, `"1"` or `"1,2"`, the same in every target.
 - **The lowest iOS version:** `deploymentTarget`.
 - **What a target asks permission for:** a setting, such as `INFOPLIST_KEY_NSFaceIDUsageDescription: Unlocks your notes.`
-- **A URL scheme, `UIBackgroundModes` and other lists:** in an `Info.plist` in the target's folder, with only those keys, and
-  the setting `INFOPLIST_FILE: App/Info.plist`. Xcode adds the rest.
+- **A URL scheme, `UIBackgroundModes` and other lists:** in the target's `Info.plist`, which its setting `INFOPLIST_FILE` names.
+  Xcode adds the rest.
 
 In `Config/App.xcconfig`: the name, the version, the bundle ID and the group. Debug builds have `.dev` after their bundle ID,
 so they are another app and can't open the real one's data.
