@@ -18,6 +18,8 @@ extension Color {
     static let onBlock = Color(0x16233A)
     /// Only for Stop. No output is red.
     static let stop = Color(0xD3213A)
+    /// Stop's red as text, which has to be lighter on a dark plate.
+    static let warning = Color(light: 0xD3213A, dark: 0xFF8E9B)
     static let link = Color(0x2D7FF9)
     /// The controller's own blue.
     static let board = Color(light: 0x49B0E3, dark: 0x3A93C2)
@@ -110,12 +112,14 @@ struct Chunky: ButtonStyle {
     let fill: Color
     var text = Color.white
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var textSize
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.rounded(.title2, .heavy))
             .foregroundStyle(text)
-            .padding(.horizontal, 24)
+            .minimumScaleFactor(0.6)
+            .padding(.horizontal, textSize.isAccessibilitySize ? 12 : 24)
             .frame(minHeight: 64)
             .background(fill, in: .rect(cornerRadius: 20))
             .opacity(isEnabled ? 1 : 0.4)

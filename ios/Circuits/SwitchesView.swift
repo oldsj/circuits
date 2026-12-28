@@ -4,22 +4,49 @@ import SwiftUI
 /// The controller as it lies on the board: every output is where its snap is. Drawn by us, without anyone's logo.
 struct SwitchesView: View {
     @Environment(Controller.self) private var controller
+    @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.verticalSizeClass) private var height
 
     var body: some View {
-        VStack(spacing: 12) {
-            board
-            HStack(spacing: 12) {
-                level(.d1d2)
-                level(.d3d4)
+        GeometryReader { space in
+            // Two columns where there's room for them, or where one above the other doesn't fit.
+            let isWide = (width == .regular || height == .compact) && space.size.width > space.size.height * 1.25
+            // In a compact width, Apple's split view leaves out its second half without a word.
+            let canFold = width == .regular
+            if isWide || canFold && space.isFolded {
+                Halves(isWide: isWide, canFold: canFold) { fitting(board) } second: { levels }
+            } else {
+                fitting(stack).padding(.horizontal, 16).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .padding(.horizontal, 16)
         .padding(.bottom, 12)
-        .frame(maxWidth: 560, maxHeight: 640)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .disabled(controller.status != .connected)
         .opacity(controller.status == .connected ? 1 : 0.5)
         .animation(.easeOut(duration: 0.2), value: controller.status)
+    }
+
+    /// It scrolls only where it doesn't fit, as with large text on a small screen.
+    private func fitting(_ part: some View) -> some View {
+        ViewThatFits(in: .vertical) {
+            part
+            ScrollView { part }
+        }
+    }
+
+    private var stack: some View {
+        VStack(spacing: 12) {
+            board
+            levels
+        }
+    }
+
+    private var levels: some View {
+        HStack(spacing: 12) {
+            level(.d1d2)
+            level(.d3d4)
+        }
+        .frame(maxWidth: Self.widest)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
     private var board: some View {
@@ -43,10 +70,14 @@ struct SwitchesView: View {
                 OutputSnap(output: .d4)
             }
         }
-        .padding(14)
+        .padding(height == .compact ? 10 : 14)
         .background(Color.board, in: .rect(cornerRadius: 28))
         .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(Color.onBlock.opacity(0.35), lineWidth: 2) }
+        .frame(maxWidth: Self.widest, maxHeight: Self.widest)
     }
+
+    /// Larger than this, a switch isn't easier to hit.
+    private static let widest: CGFloat = 560
 
     /// Each pair of outputs shares one level. A has none.
     private func level(_ pair: Pair) -> some View {
@@ -56,6 +87,49 @@ struct SwitchesView: View {
         }
         .padding(10)
         .background(Color.plate, in: .rect(cornerRadius: 24))
+    }
+}
+
+extension GeometryProxy {
+    /// An iPhone Duo that is partly closed, with its fold in this view.
+    fileprivate var isFolded: Bool {
+        // Xcode 26 doesn't know the fold.
+        #if compiler(>=6.4)
+            if #available(iOS 27.1, *) { return !reservedRegions(kind: .division).isEmpty }
+        #endif
+        return false
+    }
+}
+
+/// Two parts beside each other, or else above each other, with nothing to tap in the fold of an iPhone Duo.
+private struct Halves<First: View, Second: View>: View {
+    let isWide: Bool
+    let canFold: Bool
+    @ViewBuilder let first: First
+    @ViewBuilder let second: Second
+
+    var body: some View {
+        #if compiler(>=6.4)
+            if #available(iOS 27.1, *), canFold {
+                ArrangementView { centered(first) } secondary: { centered(second) }.arrangementViewStyle(.split)
+            } else {
+                plain
+            }
+        #else
+            plain
+        #endif
+    }
+
+    private var plain: some View {
+        let layout = isWide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        return layout {
+            centered(first)
+            centered(second)
+        }
+    }
+
+    private func centered(_ part: some View) -> some View {
+        part.padding(.horizontal, 16).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -72,6 +146,7 @@ private struct PowerSnap: View {
                 .frame(width: 28, height: 28)
             Text(name).font(.rounded(.headline, .heavy)).foregroundStyle(Color.onBlock)
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .padding(.horizontal, 8)
         .accessibilityHidden(true)
     }
@@ -80,6 +155,10 @@ private struct PowerSnap: View {
 private struct OutputSnap: View {
     let output: Output
     @Environment(Controller.self) private var controller
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    /// Where this doesn't fit, the screen scrolls.
+    private var least: CGFloat { textSize.isAccessibilitySize ? 100 : 68 }
 
     var body: some View {
         let on = controller.outputs[output]
@@ -91,8 +170,8 @@ private struct OutputSnap: View {
                 Text(on ? "ON" : "OFF").font(.rounded(.headline))
             }
             .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .padding(16)
+            .minimumScaleFactor(0.4)
+            .padding(12)
             .foregroundStyle(on ? Color.onBlock : Color.ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { Circle().fill(on ? output.color : Color.plate) }
@@ -101,6 +180,7 @@ private struct OutputSnap: View {
             .aspectRatio(1, contentMode: .fit)
             .shadow(color: .white.opacity(on ? 0.9 : 0), radius: 12)
             .contentShape(.circle)
+            .frame(minHeight: least, idealHeight: least)
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(Press())

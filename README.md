@@ -3,8 +3,9 @@
 An iPhone and iPad app for children to switch lights and motors on and off, and to program them with blocks.
 
 It is being written to work with the Bluetooth controller in the Snap Circuits® coding kits. That controller's commands
-aren't published, so they were recorded from a real one: [what is known](docs/protocol.md). **The app itself hasn't been
-tried on a real controller yet.** It also has a pretend one on the screen.
+aren't published, so they were recorded from a real one: [what is known](docs/protocol.md). An earlier version has been
+used with a real controller. **The newest one, with a stronger Stop, hasn't been tried on one yet.** It also has a pretend
+one on the screen.
 
 - Five switches, a low/high level for the outputs that have one, and a Stop button that turns everything off.
 - Programs made of blocks: on, off, level, wait, repeat and random.
@@ -19,7 +20,7 @@ supported by Elenco, and contains none of Elenco's code, artwork, sounds or text
 
 ## Build it
 
-You need a Mac with Xcode 26 or later, [rustup](https://rustup.rs) and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+You need a Mac with Xcode 26 or later (27.1 for the fold of an iPhone Duo), [rustup](https://rustup.rs) and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```sh
 make app     # builds the Rust core and the app, for the simulator

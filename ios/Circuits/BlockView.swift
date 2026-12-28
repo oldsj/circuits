@@ -73,16 +73,16 @@ struct BlockView: View {
     let block: Block
     @Environment(\.isTight) private var isTight
     var isPlaying = false
-    /// Only what kind of block it is, without its choices.
-    var isBrief = false
+    /// In the palette: only what kind of block it is. Its choices would look like buttons there, and do nothing.
+    var isNew = false
     var change: ((Block) -> Void)?
 
     var body: some View {
-        HStack(spacing: isTight ? 6 : isBrief ? 8 : 10) { content }
-            .font(.rounded(isTight && isBrief ? .headline : .title3))
+        HStack(spacing: isTight ? 6 : isNew ? 8 : 10) { content }
+            .font(.rounded(isTight && isNew ? .headline : .title3))
             .foregroundStyle(isOutline ? Color.ink : Color.onBlock)
-            .padding(.horizontal, isTight ? 10 : isBrief ? 12 : 14)
-            .frame(minHeight: isBrief ? 48 : isTight ? 54 : 60)
+            .padding(.horizontal, isTight ? 10 : isNew ? 12 : 14)
+            .frame(minHeight: isNew ? 48 : isTight ? 54 : 60)
             .background(isOutline ? Color.plate : fill, in: shape)
             .overlay { if isOutline { shape.stroke(fill, lineWidth: 4) } }
             .overlay { if isPlaying { shape.stroke(Color.ink, lineWidth: 5) } }
@@ -216,7 +216,7 @@ struct BlockView: View {
     }
 
     @ViewBuilder private func chip(_ title: String) -> some View {
-        if !isBrief { choice(title) }
+        if !isNew { choice(title) }
     }
 
     private func choice(_ title: String) -> some View {
