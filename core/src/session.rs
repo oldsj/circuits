@@ -58,6 +58,8 @@ struct State {
     protocol: Protocol,
     connected: bool,
     outputs: Outputs,
+    /// Everything off, with the levels as someone last set them on the switches. A program can't change these.
+    by_hand: Outputs,
     lamps: Outputs,
     /// What the controller was last told. None if that isn't known.
     told: Option<Outputs>,
@@ -84,6 +86,7 @@ impl Session {
             protocol,
             connected: false,
             outputs: Outputs::OFF,
+            by_hand: Outputs::OFF,
             lamps: Outputs::OFF,
             told: None,
             queue: Queue::new(protocol),
@@ -177,19 +180,20 @@ impl Session {
         if state.is_ready() {
             state.end_program();
             state.outputs.set_level(pair, level);
+            state.by_hand.set_level(pair, level);
         }
         state.update(now)
     }
 
-    /// Plays a program from the start, with everything off and the levels as they are. What it leaves on at its end
-    /// stays on until Stop.
+    /// Plays a program from the start, with everything off and the levels as someone last set them by hand, so that it does
+    /// the same each time. What it leaves on at its end stays on until Stop.
     pub fn play(&self, program: &Program, now: u64, seed: u64) -> Result<Update, SessionError> {
         let mut state = self.lock();
         if !state.is_ready() {
             return Err(SessionError::NotConnected);
         }
         state.runner = Some(Runner::new(program, now, seed)?);
-        state.outputs.all_off();
+        state.outputs = state.by_hand;
         state.play_on(now);
         Ok(state.update(now))
     }
@@ -217,13 +221,14 @@ impl State {
         self.connected && !self.leaving
     }
 
-    /// Everything off, but the levels stay as someone set them.
+    /// Everything off, but the levels stay as they are.
     fn reset(&mut self) {
         self.outputs.all_off();
         *self = Self {
             protocol: self.protocol,
             connected: false,
             outputs: self.outputs,
+            by_hand: self.by_hand,
             lamps: Outputs::OFF,
             told: None,
             queue: Queue::new(self.protocol),
@@ -761,6 +766,42 @@ mod tests {
         assert_eq!(phone.says(|s, now| s.play(&one, now, 0).unwrap()), "31 51");
         phone.tell(Session::disconnected);
         assert_eq!(phone.says(Session::connected), "91 50 40 80 70 20 60 B1");
+        assert_eq!(phone.update.outputs.level_d1d2, Level::Low);
+    }
+
+    #[test]
+    fn every_play_starts_with_the_levels_set_by_hand() {
+        let mut phone = pretend();
+        let block = |level| Block::Level {
+            pair: Pair::D1D2,
+            level,
+        };
+        let mut levels = |set: Level| {
+            let dims = program(&[(0, on(Output::D1)), (1, block(set))]);
+            [(); 2].map(|()| {
+                phone.tell(|s, now| s.play(&dims, now, 0).unwrap());
+                let first = phone.update.outputs;
+                assert!(first.d1);
+                phone.answers();
+                phone.now += 1_000;
+                phone.tell(Session::tick);
+                assert_eq!(phone.update.outputs.level_d1d2, set);
+                phone.answers();
+                phone.tell(Session::stop);
+                phone.answers();
+                first.level_d1d2
+            })
+        };
+        assert_eq!(levels(Level::Low), [Level::High; 2]);
+        phone.tell(|s, now| s.set_level(Pair::D1D2, Level::Low, now));
+        phone.answers();
+        let one = program(&[(0, block(Level::High)), (1, on(Output::D1))]);
+        phone.tell(|s, now| s.play(&one, now, 0).unwrap());
+        phone.tell(Session::disconnected);
+        phone.tell(Session::connected);
+        phone.answers();
+        let one = program(&[(0, on(Output::D1))]);
+        phone.tell(|s, now| s.play(&one, now, 0).unwrap());
         assert_eq!(phone.update.outputs.level_d1d2, Level::Low);
     }
 
