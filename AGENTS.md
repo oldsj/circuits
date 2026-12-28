@@ -34,4 +34,6 @@ have worked on a phone.
 - Say only that the app works with Snap Circuits® and isn't affiliated with Elenco. Copy none of its code, art, sounds
   or text.
 - A saved program that can't be read is left where it is, never overwritten.
+- **Stop stays whole and in sight** on every screen, also with the largest text: closed and open iPhone Duo, a small phone
+  on its side, and while the app warns that the toy may still be on.
 - Test what matters: the commands, the runner, Stop and saved programs.

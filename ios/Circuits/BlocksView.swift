@@ -20,6 +20,8 @@ struct BlocksView: View {
     @Environment(Controller.self) private var controller
     @Environment(Library.self) private var library
     @Environment(\.scenePhase) private var phase
+    @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.verticalSizeClass) private var height
     @State private var drag: Drag?
     @State private var frames: [UInt32: CGRect] = [:]
     @State private var canvas = CGRect.zero
@@ -35,27 +37,19 @@ struct BlocksView: View {
 
     private var rows: [Row] { (try? CircuitsCore.rows(program: library.program)) ?? [] }
 
+    /// The palette is beside the program, and under it where it's narrow.
     var body: some View {
-        GeometryReader { space in
-            board(
-                isWide: space.size.width >= 600, isBrief: space.size.width < 800 || space.size.height < 470,
-                isShort: space.size.height < 370)
-        }
-    }
-
-    /// Wide has the palette beside the program. Brief shows its blocks without their choices. Short, as on a phone
-    /// on its side, has them two by two, because six don't fit above each other.
-    private func board(isWide: Bool, isBrief: Bool, isShort: Bool) -> some View {
+        let isWide = width == .regular || height == .compact
         let layout =
             isWide ? AnyLayout(HStackLayout(alignment: .top, spacing: 16)) : AnyLayout(VStackLayout(spacing: 10))
         return layout {
-            if isWide { palette(isWide: isWide, isBrief: isBrief, isShort: isShort) }
+            if isWide { palette(isWide: true) }
             VStack(spacing: 0) {
                 ProgramBar()
                 program
             }
             .background(Color.plate.opacity(0.75), in: .rect(cornerRadius: 28))
-            if !isWide { palette(isWide: isWide, isBrief: isBrief, isShort: isShort) }
+            if !isWide { palette(isWide: false) }
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
@@ -68,25 +62,21 @@ struct BlocksView: View {
 
     // MARK: The palette
 
-    private func palette(isWide: Bool, isBrief: Bool, isShort: Bool) -> some View {
-        let layout =
-            isWide && !isShort
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: isBrief ? 8 : 12))
-            : AnyLayout(FlowLayout(spacing: 8, perLine: isWide ? 2 : .max))
-        return layout {
-            ForEach(Self.palette, id: \.self) { block in
-                BlockView(block: block, isBrief: isBrief)
-                    .fixedSize()
-                    .contentShape(.rect)
-                    .onTapGesture { add(block) }
-                    .gesture(dragging(nil, [Row(step: Step(id: 0, block: block), within: [], closes: nil, last: 0)]))
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Add a block: \(block.title)")
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { add(block) }
+    private func palette(isWide: Bool) -> some View {
+        Group {
+            if isWide {
+                ViewThatFits(in: .vertical) {
+                    VStack(alignment: .leading, spacing: 8) { newBlocks }
+                    // On a phone on its side, six don't fit above each other.
+                    FlowLayout(spacing: 8, perLine: 2) { newBlocks }
+                }
+            } else {
+                FlowLayout(spacing: 8) { newBlocks }
             }
         }
-        .padding(isBrief ? 10 : 14)
+        // All of them stay in sight, and leave room for the program, whose blocks do get larger.
+        .dynamicTypeSize(...(isWide ? DynamicTypeSize.accessibility1 : .xxxLarge))
+        .padding(10)
         .frame(maxWidth: isWide ? nil : .infinity, maxHeight: isWide ? .infinity : nil, alignment: .topLeading)
         .background(Color.plate, in: .rect(cornerRadius: 28))
         .onGeometryChange(for: CGRect.self) { $0.frame(in: Self.space) } action: { paletteFrame = $0 }
@@ -98,11 +88,25 @@ struct BlocksView: View {
                         Label("Drop here to remove", systemImage: "trash.fill")
                             .font(.rounded(.headline))
                             .multilineTextAlignment(.center)
-                            .foregroundStyle(drag?.isOverPalette == true ? Color.stop : Color.quiet)
+                            .foregroundStyle(drag?.isOverPalette == true ? Color.warning : Color.quiet)
                             .padding()
                     }
                     .allowsHitTesting(false)
             }
+        }
+    }
+
+    private var newBlocks: some View {
+        ForEach(Self.palette, id: \.self) { block in
+            BlockView(block: block, isNew: true)
+                .fixedSize()
+                .contentShape(.rect)
+                .onTapGesture { add(block) }
+                .gesture(dragging(nil, [Row(step: Step(id: 0, block: block), within: [], closes: nil, last: 0)]))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Add a block: \(block.title)")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { add(block) }
         }
     }
 

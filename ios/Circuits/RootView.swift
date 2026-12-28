@@ -10,26 +10,37 @@ struct RootView: View {
 
     @Environment(Controller.self) private var controller
     @Environment(Library.self) private var library
+    @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.verticalSizeClass) private var height
     @SceneStorage("screen") private var screen = Screen.switches
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                ForEach(Screen.allCases, id: \.self) { tab($0) }
+        // The system's own tabs, which iPhone Duo puts at the side.
+        TabView(selection: $screen) {
+            ForEach(Screen.allCases, id: \.self) { screen in
+                Tab(screen.rawValue, systemImage: screen.icon, value: screen) { page(screen) }
             }
-            .padding(6)
-            .background(Color.plate, in: .capsule)
-            .padding(.vertical, 8)
+        }
+        .tint(Color.link)
+        // More than twice the usual size.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+    }
 
+    private func page(_ screen: Screen) -> some View {
+        VStack(spacing: 0) {
             Group {
                 switch screen {
                 case .switches: SwitchesView()
                 case .blocks: BlocksView()
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.top, 8)
+            // Whatever doesn't fit is cut off here, and never pushes Stop away.
+            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
+            .frame(maxWidth: .infinity)
+            .clipped()
 
-            bottomBar
+            bottomBar(screen)
         }
         .foregroundStyle(Color.ink)
         .background { PegBoard() }
@@ -39,55 +50,46 @@ struct RootView: View {
         Binding { controller.kind } set: { controller.use($0) }
     }
 
-    private func tab(_ tab: Screen) -> some View {
-        Button {
-            screen = tab
-        } label: {
-            Label(tab.rawValue, systemImage: tab.icon)
-                .font(.rounded(.headline))
-                .foregroundStyle(screen == tab ? Color.plate : Color.ink)
-                .padding(.horizontal, 20)
-                .frame(minHeight: 44)
-                .background(screen == tab ? Color.ink : .clear, in: .capsule)
-                .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(screen == tab ? .isSelected : [])
-    }
-
     /// One row where it fits, and otherwise two. Stop is never squeezed.
-    private var bottomBar: some View {
+    private func bottomBar(_ screen: Screen) -> some View {
         VStack(spacing: 8) {
             if controller.isLost { lost }
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
-                    ToyPanel(isWide: true)
-                    kindMenu
-                    Spacer(minLength: 0)
-                    buttons(width: nil)
+                ForEach([true, false], id: \.self) { isWide in
+                    HStack(spacing: 12) {
+                        ToyPanel(isWide: isWide)
+                        kindMenu
+                        Spacer(minLength: 0)
+                        buttons(screen, width: nil)
+                    }
                 }
                 VStack(spacing: 8) {
                     HStack(spacing: 8) {
                         ToyPanel(isWide: false)
                         kindMenu
                     }
-                    HStack(spacing: 12) { buttons(width: .infinity) }
+                    HStack(spacing: 12) { buttons(screen, width: .infinity) }
                 }
             }
             .lineLimit(1)
         }
         .labelStyle(.titleAndIcon)
+        // On a phone on its side it has to stay one row, or it leaves too little of the screen above it.
+        .dynamicTypeSize(...(height == .compact ? DynamicTypeSize.xLarge : .accessibility2))
         .padding(12)
         .background { Color.plate.ignoresSafeArea() }
     }
 
     private var lost: some View {
-        HStack(spacing: 12) {
+        let layout =
+            textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             Label(
                 "The toy may still be on. Turn it off with the green switch.",
                 systemImage: "exclamationmark.triangle.fill"
             )
-            .foregroundStyle(Color.stop)
+            .foregroundStyle(Color.warning)
             .fixedSize(horizontal: false, vertical: true)
             Button("It's off") { controller.isOff() }
                 .foregroundStyle(Color.link)
@@ -103,13 +105,15 @@ struct RootView: View {
                 Text("Pretend controller").tag(Controller.Kind.pretend)
             }
         } label: {
-            Image(systemName: "ellipsis").font(.title2.bold()).frame(width: 44, height: 52).contentShape(.rect)
+            // Not three dots: those are Apple's sign for what didn't fit in a toolbar.
+            Image(systemName: "chevron.up.chevron.down").font(.title3.bold())
+                .frame(minWidth: 44, minHeight: 52).contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Choose a controller")
     }
 
-    @ViewBuilder private func buttons(width: CGFloat?) -> some View {
+    @ViewBuilder private func buttons(_ screen: Screen, width: CGFloat?) -> some View {
         if screen == .blocks {
             Button {
                 controller.play(library.program)
@@ -135,6 +139,7 @@ struct ToyPanel: View {
     let isWide: Bool
     @Environment(Controller.self) private var controller
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         Button {
@@ -144,25 +149,17 @@ struct ToyPanel: View {
                 statusLight
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name).font(.rounded(.headline))
-                    Text(status).font(.rounded(.subheadline, .medium)).foregroundStyle(Color.quiet)
+                    HStack(spacing: 8) {
+                        Text(status).font(.rounded(.subheadline, .medium)).foregroundStyle(Color.quiet)
+                        if isTall, controller.status == .connected { lamps }
+                    }
                 }
                 .minimumScaleFactor(0.7)
                 if !isWide { Spacer(minLength: 0) }
-                HStack(spacing: isWide ? 10 : 5) {
-                    ForEach(Output.all, id: \.self) { output in
-                        let lamps = controller.lamps
-                        VStack(spacing: 4) {
-                            Lamp(
-                                color: output.color, on: lamps[output], level: lamps.level(of: output),
-                                size: isWide ? 24 : 16)
-                            if isWide {
-                                Text(output.name).font(.rounded(.caption2)).foregroundStyle(Color.quiet)
-                            }
-                        }
-                    }
-                }
+                if !isTall { lamps }
             }
             .padding(.horizontal, 14)
+            .padding(.vertical, isTall ? 8 : 0)
             .frame(minHeight: isWide ? 64 : 52)
             .background(Color.base, in: .rect(cornerRadius: 20))
         }
@@ -170,6 +167,24 @@ struct ToyPanel: View {
         .accessibilityLabel(name)
         .accessibilityValue(controller.status == .connected ? "\(status), \(whatIsOn)" : status)
         .accessibilityHint(controller.status == .disconnected ? "Connects" : "Disconnects")
+    }
+
+    /// The name in large text needs the whole width, so the lamps go under it.
+    private var isTall: Bool { !isWide && textSize.isAccessibilitySize }
+
+    private var lamps: some View {
+        HStack(spacing: isWide ? 10 : 5) {
+            ForEach(Output.all, id: \.self) { output in
+                let lamps = controller.lamps
+                VStack(spacing: 4) {
+                    Lamp(
+                        color: output.color, on: lamps[output], level: lamps.level(of: output), size: isWide ? 24 : 16)
+                    if isWide {
+                        Text(output.name).font(.rounded(.caption2)).foregroundStyle(Color.quiet)
+                    }
+                }
+            }
+        }
     }
 
     private var whatIsOn: String {

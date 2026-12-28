@@ -5,6 +5,7 @@ import SwiftUI
 struct ProgramBar: View {
     @Environment(Controller.self) private var controller
     @Environment(Library.self) private var library
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var isRenaming = false
     @State private var isDeleting = false
     @State private var name = ""
@@ -55,16 +56,17 @@ struct ProgramBar: View {
             if library.couldNotSave {
                 Label("Couldn't save", systemImage: "exclamationmark.triangle.fill")
                     .font(.rounded(.subheadline))
-                    .foregroundStyle(Color.stop)
+                    .foregroundStyle(Color.warning)
             }
             Spacer()
             Button {
                 leave { withAnimation(.snappy(duration: 0.25)) { library.undo() } }
             } label: {
                 Label("Undo", systemImage: "arrow.uturn.backward")
+                    .labelStyle(OnlyIcon(when: textSize.isAccessibilitySize))
                     .font(.rounded(.headline))
                     .foregroundStyle(Color.ink)
-                    .frame(minHeight: 44)
+                    .frame(minWidth: 44, minHeight: 44)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -89,5 +91,17 @@ struct ProgramBar: View {
     private func leave(_ change: () -> Void) {
         if controller.isPlaying { controller.stop() }
         change()
+    }
+}
+
+/// Leaves out the text where it would take the room of the program's name.
+private struct OnlyIcon: LabelStyle {
+    let when: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.icon
+            if !when { configuration.title }
+        }
     }
 }
