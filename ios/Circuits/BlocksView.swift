@@ -22,6 +22,8 @@ struct BlocksView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.verticalSizeClass) private var height
+    @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.hasRoom) private var hasRoom
     @State private var drag: Drag?
     @State private var frames: [UInt32: CGRect] = [:]
     @State private var canvas = CGRect.zero
@@ -57,7 +59,8 @@ struct BlocksView: View {
         .overlay(alignment: .topLeading) { floating }
         .onChange(of: phase) { drag = nil }
         .onChange(of: library.openID) { drag = nil }
-        .environment(\.isTight, !isWide)
+        // Large text takes that room already.
+        .environment(\.blockSize, !isWide ? .small : hasRoom && !textSize.isAccessibilitySize ? .large : .medium)
     }
 
     // MARK: The palette
@@ -66,7 +69,7 @@ struct BlocksView: View {
         Group {
             if isWide {
                 ViewThatFits(in: .vertical) {
-                    VStack(alignment: .leading, spacing: 8) { newBlocks }
+                    VStack(alignment: .leading, spacing: hasRoom ? 14 : 8) { newBlocks }
                     // On a phone on its side, six don't fit above each other.
                     FlowLayout(spacing: 8, perLine: 2) { newBlocks }
                 }

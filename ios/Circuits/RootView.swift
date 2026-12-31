@@ -11,7 +11,10 @@ struct RootView: View {
     @Environment(Controller.self) private var controller
     @Environment(Library.self) private var library
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.horizontalSizeClass) private var width
     @Environment(\.verticalSizeClass) private var height
+    /// More than on any iPhone, also an open iPhone Duo. On an iPad it's the window that counts.
+    @State private var isLarge = false
     @SceneStorage("screen") private var screen = Screen.switches
 
     var body: some View {
@@ -24,7 +27,11 @@ struct RootView: View {
         .tint(Color.link)
         // More than twice the usual size.
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        .onGeometryChange(for: Bool.self) { max($0.size.width, $0.size.height) > 1000 } action: { isLarge = $0 }
+        .environment(\.hasRoom, hasRoom)
     }
+
+    private var hasRoom: Bool { isLarge && width == .regular && height == .regular }
 
     private func page(_ screen: Screen) -> some View {
         VStack(spacing: 0) {
@@ -55,20 +62,15 @@ struct RootView: View {
         VStack(spacing: 8) {
             if controller.isLost { lost }
             ViewThatFits(in: .horizontal) {
-                ForEach([true, false], id: \.self) { isWide in
-                    HStack(spacing: 12) {
-                        ToyPanel(isWide: isWide)
-                        kindMenu
-                        Spacer(minLength: 0)
-                        buttons(screen, width: nil)
-                    }
-                }
+                if hasRoom { row(screen, isWide: true, least: 128) }
+                row(screen, isWide: true)
+                row(screen, isWide: false)
                 VStack(spacing: 8) {
                     HStack(spacing: 8) {
                         ToyPanel(isWide: false)
                         kindMenu
                     }
-                    HStack(spacing: 12) { buttons(screen, width: .infinity) }
+                    HStack(spacing: 12) { buttons(screen, most: .infinity) }
                 }
             }
             .lineLimit(1)
@@ -78,6 +80,15 @@ struct RootView: View {
         .dynamicTypeSize(...(height == .compact ? DynamicTypeSize.xLarge : .accessibility2))
         .padding(12)
         .background { Color.plate.ignoresSafeArea() }
+    }
+
+    private func row(_ screen: Screen, isWide: Bool, least: CGFloat? = nil) -> some View {
+        HStack(spacing: 12) {
+            ToyPanel(isWide: isWide)
+            kindMenu
+            Spacer(minLength: 0)
+            buttons(screen, least: least)
+        }
     }
 
     private var lost: some View {
@@ -113,12 +124,14 @@ struct RootView: View {
         .accessibilityLabel("Choose a controller")
     }
 
-    @ViewBuilder private func buttons(_ screen: Screen, width: CGFloat?) -> some View {
+    @ViewBuilder private func buttons(
+        _ screen: Screen, least: CGFloat? = nil, most: CGFloat? = nil
+    ) -> some View {
         if screen == .blocks {
             Button {
                 controller.play(library.program)
             } label: {
-                Label("Play", systemImage: "play.fill").frame(maxWidth: width)
+                Label("Play", systemImage: "play.fill").frame(minWidth: least, maxWidth: most)
             }
             .buttonStyle(Chunky(fill: .ink, text: .plate))
             .disabled(controller.status != .connected || library.program.steps.isEmpty)
@@ -126,7 +139,7 @@ struct RootView: View {
         Button {
             controller.stop()
         } label: {
-            Label("Stop", systemImage: "octagon.fill").frame(maxWidth: width)
+            Label("Stop", systemImage: "octagon.fill").frame(minWidth: least, maxWidth: most)
         }
         .buttonStyle(Chunky(fill: .stop))
         .keyboardShortcut(.escape, modifiers: [])
@@ -180,7 +193,7 @@ struct ToyPanel: View {
                     Lamp(
                         color: output.color, on: lamps[output], level: lamps.level(of: output), size: isWide ? 24 : 16)
                     if isWide {
-                        Text(output.name).font(.rounded(.caption2)).foregroundStyle(Color.quiet)
+                        Text(output.name).font(.rounded(.caption2)).foregroundStyle(Color.quiet).fixedSize()
                     }
                 }
             }
