@@ -161,14 +161,13 @@ private enum Key {
 }
 
 extension Provider {
-    static let all: [Provider] = [.pretend, .anthropic, .openAi, .gemini, .own]
+    static let all: [Provider] = [.pretend, .anthropic, .openAi, .own]
 
     var id: String {
         switch self {
         case .pretend: "pretend"
         case .anthropic: "anthropic"
         case .openAi: "openai"
-        case .gemini: "gemini"
         case .own: "own"
         }
     }
@@ -178,7 +177,6 @@ extension Provider {
         case .pretend: "Pretend, to try it"
         case .anthropic: "Claude, from Anthropic"
         case .openAi: "OpenAI"
-        case .gemini: "Gemini, from Google"
         case .own: "Your own server"
         }
     }
@@ -189,7 +187,6 @@ extension Provider {
         case .pretend: "nobody"
         case .anthropic: "Anthropic"
         case .openAi: "OpenAI"
-        case .gemini: "Google"
         case .own: "your own server"
         }
     }

@@ -52,7 +52,7 @@ struct GrownUpsView: View {
                     }
                 }
                 Section("What is sent") {
-                    Text("Only when somebody asks: the question, the last few before it, the blocks, which one is playing, what is on, and whether the toy is connected. Not the program’s name. The talk is forgotten when it’s closed.")
+                    Text("Only when somebody asks: the question, the last few before it, the blocks, which one is playing, what is on, and whether the toy is connected. Not the program’s name. The app forgets the talk when it’s closed.")
                     Text("Personal details, danger, and a child who writes about being hurt are caught in the app, as far as it can tell. That isn’t sent, and the child is told to go to a grown-up.")
                 }
                 .font(.subheadline)
@@ -83,7 +83,7 @@ struct GrownUpsView: View {
         case .pretend: "A few fixed sentences in this app. Nothing is sent."
         case .own: "Questions go to this server and to nobody else. It has to speak like OpenAI’s, as Ollama does. On somebody else’s Wi-Fi, the same address can be another computer."
         default:
-            "Questions go straight from this device to \(provider.company), whose rules hold for them. You pay \(provider.company) for them: set a limit there. The key stays in this device’s Keychain and isn’t shown again."
+            "Questions go straight from this device to \(provider.company), which may keep them for a while under its own rules. You pay \(provider.company) for them: set a limit there. The key stays in this device’s Keychain and isn’t shown again."
         }
     }
 }

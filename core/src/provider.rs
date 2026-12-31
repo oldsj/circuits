@@ -15,13 +15,13 @@ use crate::guard::whole_sentences;
 const MAX_TOKENS: u32 = 4_000;
 const PATIENCE: Duration = Duration::from_secs(60);
 
+/// Not Google: the Gemini API's terms rule out apps that people under 18 are likely to use.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum Provider {
     /// Fixed sentences from this app, to try it out. Nothing is sent.
     Pretend,
     Anthropic,
     OpenAi,
-    Gemini,
     /// Any server that speaks like OpenAI's, such as Ollama at home.
     Own,
 }
@@ -120,10 +120,6 @@ pub(crate) async fn ask(
             "https://api.anthropic.com/v1/".to_owned(),
         ),
         Provider::OpenAi => (AdapterKind::OpenAI, "https://api.openai.com/v1/".to_owned()),
-        Provider::Gemini => (
-            AdapterKind::Gemini,
-            "https://generativelanguage.googleapis.com/v1beta/".to_owned(),
-        ),
         Provider::Own => (
             AdapterKind::OpenAI,
             base(&setup.address).ok_or(Trouble::Setup)?,
@@ -152,6 +148,10 @@ pub(crate) async fn ask(
     let mut options = ChatOptions::default().with_max_tokens(MAX_TOKENS);
     if setup.provider == Provider::Anthropic {
         options = options.with_reasoning_effort(ReasoningEffort::Low);
+    }
+    if setup.provider == Provider::OpenAi {
+        // Some accounts save every answer unless told not to. The library ignores its own `store` here.
+        options = options.with_extra_body(serde_json::json!({"store": false}));
     }
     let request = ChatRequest::new(talk).with_system(rules);
     // The library's errors can hold the whole question, so nothing but the number is taken from them.
