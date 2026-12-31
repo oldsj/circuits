@@ -19,6 +19,7 @@ struct BlocksView: View {
 
     @Environment(Controller.self) private var controller
     @Environment(Library.self) private var library
+    @Environment(Assistant.self) private var assistant
     @Environment(\.scenePhase) private var phase
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.verticalSizeClass) private var height
@@ -51,7 +52,8 @@ struct BlocksView: View {
                 program
             }
             .background(Color.plate.opacity(0.75), in: .rect(cornerRadius: 28))
-            if !isWide { palette(isWide: false) }
+            // The talk needs that room.
+            if !isWide, !assistant.isOpen { palette(isWide: false) }
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
@@ -136,6 +138,9 @@ struct BlocksView: View {
             .onChange(of: controller.playing) { _, playing in
                 if let playing { withAnimation(.easeOut(duration: 0.15)) { scroll.scrollTo(playing) } }
             }
+            .onChange(of: assistant.look) { _, look in
+                if let first = look.first { withAnimation { scroll.scrollTo(first, anchor: .center) } }
+            }
             .onChange(of: added) { _, added in
                 guard let added else { return }
                 self.added = nil
@@ -151,7 +156,7 @@ struct BlocksView: View {
     private func rowView(_ row: Row, at: Int, in rows: [Row], isHeld: Bool) -> some View {
         let isFoot = row.closes != nil
         return BlockRow(
-            row: row, isPlaying: controller.playing == row.step.id,
+            row: row, isPlaying: controller.playing == row.step.id, isMeant: assistant.look.contains(row.step.id),
             isEmptyInside: isFoot && at > 0 && Int(rows[at - 1].last) == at,
             change: { edit(row, to: $0) }
         )

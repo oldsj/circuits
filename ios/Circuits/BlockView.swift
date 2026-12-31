@@ -8,6 +8,7 @@ struct BlockRow: View {
 
     let row: Row
     var isPlaying = false
+    var isMeant = false
     /// The Random or Repeat above it holds nothing yet.
     var isEmptyInside = false
     /// Nil where blocks can't be changed: in the palette and under a finger.
@@ -19,7 +20,7 @@ struct BlockRow: View {
             if let closes = row.closes {
                 foot(of: closes)
             } else {
-                BlockView(block: row.step.block, isPlaying: isPlaying, change: change)
+                BlockView(block: row.step.block, isPlaying: isPlaying, isMeant: isMeant, change: change)
                     .padding(.top, 3)
                     .padding(.bottom, row.step.block.isContainer ? 0 : 3)
             }
@@ -76,6 +77,8 @@ struct BlockView: View {
     @Environment(\.blockSize) private var size
     @Environment(\.hasRoom) private var hasRoom
     var isPlaying = false
+    /// AI help says to look at it.
+    var isMeant = false
     /// In the palette: only what kind of block it is. Its choices would look like buttons there, and do nothing.
     var isNew = false
     var change: ((Block) -> Void)?
@@ -88,11 +91,12 @@ struct BlockView: View {
             .frame(minHeight: size == .large || isNew && hasRoom ? 66 : isNew ? 48 : size == .small ? 54 : 60)
             .background(isOutline ? Color.plate : fill, in: shape)
             .overlay { if isOutline { shape.stroke(fill, lineWidth: 4) } }
+            .overlay { if isMeant { shape.stroke(Color.link, lineWidth: 5).shadow(color: .link, radius: 6) } }
             .overlay { if isPlaying { shape.stroke(Color.ink, lineWidth: 5) } }
             .scaleEffect(isPlaying ? 1.04 : 1, anchor: .leading)
             .animation(.snappy(duration: 0.1), value: isPlaying)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(isPlaying ? "\(spoken), playing" : spoken)
+            .accessibilityLabel(spoken + (isPlaying ? ", playing" : "") + (isMeant ? ", AI help means this one" : ""))
     }
 
     private var shape: UnevenRoundedRectangle {
