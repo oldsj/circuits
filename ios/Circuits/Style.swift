@@ -21,6 +21,8 @@ extension Color {
     /// Stop's red as text, which has to be lighter on a dark plate.
     static let warning = Color(light: 0xD3213A, dark: 0xFF8E9B)
     static let link = Color(0x2D7FF9)
+    /// What a child asks, in white letters.
+    static let said = Color(0x1F66D1)
     /// The controller's own blue.
     static let board = Color(light: 0x49B0E3, dark: 0x3A93C2)
 }

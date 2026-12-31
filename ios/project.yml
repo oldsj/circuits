@@ -40,6 +40,8 @@ targets:
         # Only Apple's own Bluetooth encryption.
         ITSAppUsesNonExemptEncryption: false
         NSBluetoothAlwaysUsageDescription: Circuits uses Bluetooth to switch your controller's lights, sounds and motor.
+        NSFaceIDUsageDescription: Circuits asks for Face ID before a grown-up sets up AI help.
+        NSLocalNetworkUsageDescription: Circuits uses your home network only for AI help from a server of your own, if you set one up.
         UIRequiresFullScreen: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

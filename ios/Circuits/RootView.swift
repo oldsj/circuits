@@ -10,11 +10,14 @@ struct RootView: View {
 
     @Environment(Controller.self) private var controller
     @Environment(Library.self) private var library
+    @Environment(Assistant.self) private var assistant
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.verticalSizeClass) private var height
     /// More than on any iPhone, also an open iPhone Duo. On an iPad it's the window that counts.
     @State private var isLarge = false
+    @State private var isOnItsSide = false
+    @State private var showsGrownUps = false
     @SceneStorage("screen") private var screen = Screen.switches
 
     var body: some View {
@@ -28,6 +31,9 @@ struct RootView: View {
         // More than twice the usual size.
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .onGeometryChange(for: Bool.self) { max($0.size.width, $0.size.height) > 1000 } action: { isLarge = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { isOnItsSide = $0 }
+        .fullScreenCover(isPresented: $showsGrownUps) { GrownUpsView() }
+        .onChange(of: library.openID) { assistant.lookAway() }
         .environment(\.hasRoom, hasRoom)
     }
 
@@ -35,18 +41,31 @@ struct RootView: View {
 
     private func page(_ screen: Screen) -> some View {
         VStack(spacing: 0) {
-            Group {
-                switch screen {
-                case .switches: SwitchesView()
-                case .blocks: BlocksView()
+            let layout = isOnItsSide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            layout {
+                if !(assistant.isTyping && (width == .compact || height == .compact)) {
+                    Group {
+                        switch screen {
+                        case .switches: SwitchesView()
+                        case .blocks: BlocksView()
+                        }
+                    }
+                    .padding(.top, 8)
+                    // Whatever doesn't fit is cut off here, and never pushes Stop away.
+                    .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
+                    .frame(maxWidth: .infinity)
+                    .clipped()
+                }
+                if assistant.isOpen {
+                    AskView()
+                        .padding(.top, isOnItsSide ? 8 : 0)
+                        .padding(.leading, isOnItsSide ? 0 : 16)
+                        .padding(.trailing, 16)
+                        .padding(.bottom, 12)
+                        .frame(minHeight: 0, maxHeight: .infinity)
+                        .frame(maxWidth: isOnItsSide ? 400 : .infinity)
                 }
             }
-            .padding(.top, 8)
-            // Whatever doesn't fit is cut off here, and never pushes Stop away.
-            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
-            .frame(maxWidth: .infinity)
-            .clipped()
-
             bottomBar(screen)
         }
         .foregroundStyle(Color.ink)
@@ -68,6 +87,7 @@ struct RootView: View {
                 VStack(spacing: 8) {
                     HStack(spacing: 8) {
                         ToyPanel(isWide: false)
+                        askButton
                         kindMenu
                     }
                     HStack(spacing: 12) { buttons(screen, most: .infinity) }
@@ -86,6 +106,7 @@ struct RootView: View {
         HStack(spacing: 12) {
             ToyPanel(isWide: isWide)
             kindMenu
+            askButton
             Spacer(minLength: 0)
             buttons(screen, least: least)
         }
@@ -115,6 +136,7 @@ struct RootView: View {
                 Text("Real controller").tag(Controller.Kind.real)
                 Text("Pretend controller").tag(Controller.Kind.pretend)
             }
+            Button("For grown-ups…", systemImage: "lock") { showGrownUps() }
         } label: {
             // Not three dots: those are Apple's sign for what didn't fit in a toolbar.
             Image(systemName: "chevron.up.chevron.down").font(.title3.bold())
@@ -122,6 +144,35 @@ struct RootView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Choose a controller")
+    }
+
+    /// Only a sign on a phone, where the words don't fit.
+    @ViewBuilder private var askButton: some View {
+        if assistant.isReady {
+            Button {
+                assistant.isOpen ? assistant.close() : assistant.open()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "questionmark.bubble.fill")
+                    if width == .regular, !textSize.isAccessibilitySize { Text("Ask") }
+                }
+                .font(.rounded(.headline))
+                .foregroundStyle(assistant.isOpen ? Color.white : Color.ink)
+                .padding(.horizontal, 14)
+                .frame(minWidth: 52, minHeight: 52)
+                .background(assistant.isOpen ? Color.said : Color.base, in: .rect(cornerRadius: 20))
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Ask AI help")
+            .accessibilityAddTraits(assistant.isOpen ? .isSelected : [])
+        }
+    }
+
+    /// That page covers Stop, and so does the question for the passcode, so everything goes off first.
+    private func showGrownUps() {
+        controller.stop()
+        Task { showsGrownUps = await Assistant.isGrownUp() }
     }
 
     @ViewBuilder private func buttons(
