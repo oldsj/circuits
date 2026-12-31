@@ -6,6 +6,7 @@ struct AskView: View {
     @Environment(Assistant.self) private var assistant
     @Environment(Controller.self) private var controller
     @Environment(Library.self) private var library
+    @Environment(\.horizontalSizeClass) private var width
     @Environment(\.verticalSizeClass) private var height
     @State private var words = ""
     @FocusState private var isTyping: Bool
@@ -31,7 +32,14 @@ struct AskView: View {
                     withAnimation { scroll.scrollTo(last.id, anchor: .top) }
                 }
             }
-            field
+            if width == .compact, height == .compact {
+                // The keyboard would cover the field.
+                Text("Turn your phone upright to type a question.")
+                    .font(.rounded(.footnote, .medium)).foregroundStyle(Color.quiet)
+                    .padding(10)
+            } else {
+                field
+            }
         }
         .background(Color.plate, in: .rect(cornerRadius: 28))
         .onChange(of: isTyping) { assistant.isTyping = isTyping }
