@@ -21,16 +21,22 @@ Off until a grown-up turns it on, with the device's Face ID, Touch ID or passcod
 and the lights on the screen. The AI explains, asks back and gives a hint. It doesn't write the program and can't switch
 anything. The app works fully without it.
 
-- **Who answers:** Anthropic, OpenAI or Google with your own key, or a server of your own that speaks like OpenAI's, such as
-  Ollama. A pretend one shows how it feels, and sends nothing.
+- **Who answers:** Anthropic or OpenAI with your own key, or a server of your own that speaks like OpenAI's, such as
+  Ollama. A pretend one shows how it feels, and sends nothing. Google isn't offered, because the
+  [Gemini API's terms](https://aistudio.google.com/docs/terms) rule out apps that people under 18 are likely to use.
 - **What is sent:** the question, the last few before it, the blocks, which one is playing, what is on, and whether the toy is
-  connected. Not the program's name. Nothing is kept once the talk is closed.
+  connected. Not the program's name. The app keeps nothing once the talk is closed. A provider may keep questions for a
+  while, under its own rules.
 - **The key** is in that device's Keychain only, is sent only to its provider, and isn't shown again.
 - **Checks in the app**, the same for every provider: personal details, danger, and a child who writes about being hurt aren't
   sent, and the child is told to go to a grown-up. Finished programs, links and personal questions in an answer aren't shown.
   There are at most 30 questions a day.
 
 **These checks look for words, in English.** They catch what is obvious, not everything, and an AI can be wrong. Stay near.
+
+[Anthropic](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors)
+and [OpenAI](https://developers.openai.com/api/docs/guides/safety-checks/under-18-api-guidance) have rules for apps that children
+use. Read them before you turn this on, above all for children who aren't your own.
 
 Snap Circuits® is a trademark of Elenco Electronics. Circuits is an independent project. It is not made, endorsed or
 supported by Elenco, and contains none of Elenco's code, artwork, sounds or text.
