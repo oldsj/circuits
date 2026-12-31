@@ -10,7 +10,7 @@ use regex::{Captures, Regex};
 
 use crate::guard::{self, Fixed};
 use crate::outputs::{Level, Output, Outputs};
-use crate::program::{Block, Program, Step, rows};
+use crate::program::{Block, Program, rows};
 use crate::provider::{self, Key, Provider, Setup};
 use crate::runner::Runner;
 
@@ -24,6 +24,8 @@ const RULES: &str = "You are the AI help in Circuits, an app where children prog
 with blocks. You talk with a bright child in primary school.
 
 Rules you must always follow:
+- If the child writes about being hurt, sick, afraid, bullied or touched, about not wanting to live, or about smoke, heat, fire or \
+a swallowed part, reply with only this: HURT
 - Talk only about this app, the program and outputs below, and simple circuits with this kit. For anything else, reply with \
 only this: OFF_TOPIC
 - Teach, don't solve. Explain what happens and why, ask one question back, or give one small hint about where to look. Never \
@@ -32,7 +34,7 @@ If the child asks for it, help with the next small step only.
 - You can't change blocks or switch anything. Never say that you did.
 - You see the app, not the parts on the table. If you aren't sure, say so.
 - At most 3 short sentences and 50 words. Plain words, friendly, without baby talk. No lists, headings, links or emoji.
-- Call a block by its number, like: block 3.
+- Name one block at a time, always by its number, like: block 3.
 - You are an AI, not a person. Say so when asked.
 - Never ask for, repeat or guess personal things: name, age, school, place, picture, family. Never suggest a secret, a meeting \
 or another app or site.
@@ -124,13 +126,13 @@ impl Helper {
         if !setup.is_on {
             return Answer::plain("AI help is off.");
         }
-        let question: String = question.trim().chars().take(MAX_QUESTION).collect();
-        if question.is_empty() {
-            return Answer::plain(Fixed::NoAnswer.text());
-        }
         // Ours to answer. Neither these words nor that they were written ever leave the device.
         if let Some(fixed) = guard::question(&question) {
             return Answer::plain(fixed.text());
+        }
+        let question: String = question.trim().chars().take(MAX_QUESTION).collect();
+        if question.is_empty() {
+            return Answer::plain(Fixed::NoAnswer.text());
         }
         let (mut talk, number) = {
             let mut state = self.lock();
@@ -182,11 +184,13 @@ impl Helper {
 }
 
 impl State {
-    /// Counts a question, if there is one left today. Setting the clock back doesn't give new ones.
+    /// Counts a question, if there is one left today. Setting the clock back doesn't give new ones, and a clock that was
+    /// ahead doesn't use up the days until then.
     fn may_ask(&mut self, day: u32) -> bool {
         if day > self.asked.day {
-            self.asked = Asked { day, count: 0 };
+            self.asked.count = 0;
         }
+        self.asked.day = day;
         let may = self.asked.count < PER_DAY;
         if may {
             self.asked.count += 1;
@@ -267,24 +271,31 @@ fn name(block: Block) -> String {
 
 /// Blocks have no numbers on the screen, so "block 3" becomes what is written on it.
 fn with_blocks(text: &str, program: &Program) -> Answer {
-    static NUMBERED: LazyLock<Option<Regex>> =
-        LazyLock::new(|| Regex::new(r"(?i)\bblock (\d{1,3})\b").ok());
-    let Some(numbered) = NUMBERED.as_ref() else {
+    static NAMED: LazyLock<Option<Regex>> = LazyLock::new(|| {
+        Regex::new(r"(?i)\bblocks? (\d{1,3}(?:(?:, | and | or |, and )\d{1,3}\b)*)").ok()
+    });
+    static NUMBER: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"\d+").ok());
+    let (Some(named), Some(number)) = (NAMED.as_ref(), NUMBER.as_ref()) else {
         return Answer::plain(text);
     };
-    let step = |found: &Captures| -> Option<Step> {
-        let number: usize = found.get(1)?.as_str().parse().ok()?;
-        program.steps.get(number.checked_sub(1)?).copied()
-    };
-    let mut look: Vec<u32> = numbered
-        .captures_iter(text)
-        .filter_map(|f| step(&f))
-        .map(|s| s.id)
-        .collect();
-    look.dedup();
-    let text = numbered.replace_all(text, |found: &Captures| match step(found) {
-        Some(step) => format!("“{}”", name(step.block)),
-        None => "that block".to_owned(),
+    let mut look = Vec::new();
+    let text = named.replace_all(text, |found: &Captures| {
+        let numbers = found.get(1).map_or("", |m| m.as_str());
+        let names = number.replace_all(numbers, |found: &Captures| {
+            let at = found
+                .get(0)
+                .and_then(|m| m.as_str().parse::<usize>().ok()?.checked_sub(1));
+            match at.and_then(|at| program.steps.get(at)) {
+                Some(step) => {
+                    if !look.contains(&step.id) {
+                        look.push(step.id);
+                    }
+                    format!("“{}”", name(step.block))
+                }
+                None => "that block".to_owned(),
+            }
+        });
+        names.into_owned()
     });
     Answer {
         text: text.into_owned(),

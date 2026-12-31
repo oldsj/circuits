@@ -18,6 +18,7 @@ struct RootView: View {
     @State private var isLarge = false
     @State private var isOnItsSide = false
     @State private var showsGrownUps = false
+    @State private var needsPasscode = false
     @SceneStorage("screen") private var screen = Screen.switches
 
     var body: some View {
@@ -30,20 +31,34 @@ struct RootView: View {
         .tint(Color.link)
         // More than twice the usual size.
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-        .onGeometryChange(for: Bool.self) { max($0.size.width, $0.size.height) > 1000 } action: { isLarge = $0 }
-        .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { isOnItsSide = $0 }
+        .background {
+            // The keyboard makes the room smaller, but not the window.
+            Color.clear
+                .onGeometryChange(for: Bool.self) { max($0.size.width, $0.size.height) > 1000 } action: { isLarge = $0 }
+                .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { isOnItsSide = $0 }
+                .ignoresSafeArea(.keyboard)
+        }
         .fullScreenCover(isPresented: $showsGrownUps) { GrownUpsView() }
+        .alert("Turn on a passcode first", isPresented: $needsPasscode) {
+        } message: {
+            Text("AI help is set up behind this device’s passcode. You turn that on in the Settings app.")
+        }
         .onChange(of: library.openID) { assistant.lookAway() }
         .environment(\.hasRoom, hasRoom)
     }
 
     private var hasRoom: Bool { isLarge && width == .regular && height == .regular }
 
+    /// A small phone has no room for both, and a larger one hasn't beside the keyboard.
+    private var hidesProgram: Bool {
+        assistant.isOpen && (height == .compact && width == .compact || assistant.isTyping && (width == .compact || height == .compact))
+    }
+
     private func page(_ screen: Screen) -> some View {
         VStack(spacing: 0) {
             let layout = isOnItsSide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
             layout {
-                if !(assistant.isTyping && (width == .compact || height == .compact)) {
+                if !hidesProgram {
                     Group {
                         switch screen {
                         case .switches: SwitchesView()
@@ -59,11 +74,11 @@ struct RootView: View {
                 if assistant.isOpen {
                     AskView()
                         .padding(.top, isOnItsSide ? 8 : 0)
-                        .padding(.leading, isOnItsSide ? 0 : 16)
+                        .padding(.leading, isOnItsSide && !hidesProgram ? 0 : 16)
                         .padding(.trailing, 16)
                         .padding(.bottom, 12)
                         .frame(minHeight: 0, maxHeight: .infinity)
-                        .frame(maxWidth: isOnItsSide ? 400 : .infinity)
+                        .frame(maxWidth: isOnItsSide && !hidesProgram ? 400 : .infinity)
                 }
             }
             bottomBar(screen)
@@ -105,8 +120,11 @@ struct RootView: View {
     private func row(_ screen: Screen, isWide: Bool, least: CGFloat? = nil) -> some View {
         HStack(spacing: 12) {
             ToyPanel(isWide: isWide)
-            kindMenu
-            askButton
+            // The talk has its own way out.
+            if !(assistant.isOpen && height == .compact) {
+                kindMenu
+                askButton
+            }
             Spacer(minLength: 0)
             buttons(screen, least: least)
         }
@@ -137,6 +155,8 @@ struct RootView: View {
                 Text("Pretend controller").tag(Controller.Kind.pretend)
             }
             Button("For grown-ups…", systemImage: "lock") { showGrownUps() }
+                // The warning has to stay in sight.
+                .disabled(controller.isLost)
         } label: {
             // Not three dots: those are Apple's sign for what didn't fit in a toolbar.
             Image(systemName: "chevron.up.chevron.down").font(.title3.bold())
@@ -172,7 +192,12 @@ struct RootView: View {
     /// That page covers Stop, and so does the question for the passcode, so everything goes off first.
     private func showGrownUps() {
         controller.stop()
-        Task { showsGrownUps = await Assistant.isGrownUp() }
+        Task {
+            let check = await assistant.checkGrownUp()
+            controller.stop()
+            needsPasscode = check == .noPasscode
+            showsGrownUps = check == .passed && !controller.isLost
+        }
     }
 
     @ViewBuilder private func buttons(

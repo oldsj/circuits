@@ -10,7 +10,7 @@ more.
 
 | | |
 |---|---|
-| `core/` | Rust: the program (`program.rs`), playing it (`runner.rs`), the connection and Stop (`session.rs`), what is on its way (`queue.rs`), commands (`protocol.rs`). `promises.rs` checks what the app promises against a made-up toy. No clock, threads or Bluetooth |
+| `core/` | Rust: the program (`program.rs`), playing it (`runner.rs`), the connection and Stop (`session.rs`), what is on its way (`queue.rs`), commands (`protocol.rs`), AI help (`ask.rs`, `guard.rs`, `provider.rs`). `promises.rs` checks what the app promises against a made-up toy. No clock or Bluetooth, and only `provider.rs` uses the network |
 | `ios/Circuits/` | SwiftUI screens, the clock and the link to the controller. It decides nothing the core could decide |
 | `ios/CircuitsCore/` | The Swift side of the core, written by `scripts/build-core.sh`. Never edit it |
 | `bindgen/` | The tool that writes it |
@@ -30,7 +30,10 @@ have worked on a phone.
   fact is known. Never write to firmware-update or unknown characteristics.
 - **Nothing about people or devices:** no names, ages, photos, places, device identifiers or Bluetooth recordings, in
   code, commits, issues or pull requests.
-- **Nothing leaves the device:** no accounts, server, analytics, ads or AI.
+- **Nothing leaves the device** except questions to AI help, once a grown-up has turned it on: no accounts, server of ours,
+  analytics or ads.
+- **AI help only reads and teaches.** It never writes a program or switches anything. Every question goes through
+  `Helper::ask`, and so through the checks in `guard.rs`. The program's name isn't sent. The key is only in the Keychain.
 - Say only that the app works with Snap Circuits® and isn't affiliated with Elenco. Copy none of its code, art, sounds
   or text.
 - A saved program that can't be read is left where it is, never overwritten.

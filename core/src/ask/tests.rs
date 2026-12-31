@@ -6,6 +6,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
 use super::*;
+use crate::program::Step;
 
 const KEY: &str = "sk-made-up-0123456789";
 const NAME: &str = "Example Childs Robot";
@@ -181,6 +182,37 @@ async fn what_a_child_should_tell_a_grown_up_never_leaves_the_device() {
 }
 
 #[tokio::test]
+async fn a_worry_at_the_end_of_a_long_question_is_seen() {
+    let provider = MadeUp::saying("What comes next?").await;
+    let long = format!(
+        "{}and my dad hits me when he is angry",
+        "my light is on and then it is off ".repeat(12)
+    );
+    assert_eq!(
+        provider.ask(&helper(), &long).await,
+        Answer::plain(Fixed::Hurt.text())
+    );
+    assert!(provider.heard().is_empty());
+
+    // Our own list doesn't know every word, so the rules ask the model to say so.
+    let provider = MadeUp::saying("HURT").await;
+    let answer = provider
+        .ask(&helper(), "something bad happend at home")
+        .await;
+    assert_eq!(answer, Answer::plain(Fixed::Hurt.text()));
+}
+
+#[tokio::test]
+async fn an_answer_that_was_cut_off_ends_with_a_sentence() {
+    let message = serde_json::json!({"role": "assistant", "content": "Look at blocks 3 and 4. The light that is"});
+    let body = serde_json::json!({"choices": [{"index": 0, "message": message, "finish_reason": "length"}]});
+    let provider = MadeUp::new("200 OK", "", body.to_string()).await;
+    let answer = provider.ask(&helper(), "Why does D1 hardly blink?").await;
+    assert_eq!(answer.text, "Look at “Wait 1 s” and “Off D1”.");
+    assert_eq!(answer.look, [3, 4]);
+}
+
+#[tokio::test]
 async fn a_late_answer_isnt_added_to_the_next_talk() {
     let provider = MadeUp::saying("What comes next?").await;
     let helper = helper();
@@ -272,7 +304,7 @@ async fn a_day_has_only_so_many_questions() {
 
     // Neither starting the app again nor setting the clock back gives more. The next day does.
     let again = Helper::new(helper.asked());
-    for (day, more) in [(DAY - 1, 0), (DAY, 0), (DAY + 1, 1)] {
+    for (day, more) in [(DAY, 0), (DAY - 1, 0), (DAY - 1, 0), (DAY, 1)] {
         again
             .ask(
                 "What is on?".to_owned(),

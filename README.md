@@ -9,11 +9,28 @@ one on the screen.
 
 - Five switches, a low/high level for the outputs that have one, and a Stop button that turns everything off.
 - Programs made of blocks: on, off, level, wait, repeat and random.
-- No accounts, no ads, no tracking. The app talks to the controller and to nothing else. Backups of your device may
-  include the programs.
+- No accounts, no ads, no tracking. The app talks to the controller and to nothing else, unless a grown-up turns on
+  [AI help](#ai-help). Backups of your device may include the programs.
 
 **Two things to know about Stop.** In some circuits off is not silent: in project 17 of the kit, a sound plays until
 D3 is on. And while the connection is lost, the app can't turn anything off. Use the green slide switch in the circuit.
+
+## AI help
+
+Off until a grown-up turns it on, with the device's Face ID, Touch ID or passcode. A child can then ask about the program
+and the lights on the screen. The AI explains, asks back and gives a hint. It doesn't write the program and can't switch
+anything. The app works fully without it.
+
+- **Who answers:** Anthropic, OpenAI or Google with your own key, or a server of your own that speaks like OpenAI's, such as
+  Ollama. A pretend one shows how it feels, and sends nothing.
+- **What is sent:** the question, the last few before it, the blocks, which one is playing, what is on, and whether the toy is
+  connected. Not the program's name. Nothing is kept once the talk is closed.
+- **The key** is in that device's Keychain only, is sent only to its provider, and isn't shown again.
+- **Checks in the app**, the same for every provider: personal details, danger, and a child who writes about being hurt aren't
+  sent, and the child is told to go to a grown-up. Finished programs, links and personal questions in an answer aren't shown.
+  There are at most 30 questions a day.
+
+**These checks look for words, in English.** They catch what is obvious, not everything, and an AI can be wrong. Stay near.
 
 Snap Circuits® is a trademark of Elenco Electronics. Circuits is an independent project. It is not made, endorsed or
 supported by Elenco, and contains none of Elenco's code, artwork, sounds or text.

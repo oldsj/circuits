@@ -33,6 +33,7 @@ final class Assistant {
     /// Off, there is nothing about it on a child's screen.
     var isReady: Bool { setup.isOn && (hasKey || setup.provider == .pretend || setup.provider == .own) }
 
+    @ObservationIgnored private var looks = 0
     @ObservationIgnored private let helper: Helper
     @ObservationIgnored private var question: Task<Void, Never>?
     @ObservationIgnored private let store = UserDefaults.standard
@@ -74,16 +75,18 @@ final class Assistant {
         (isOpen, isThinking, isTyping, talk, look) = (false, false, false, [], [])
     }
 
-    /// Another program has other blocks.
-    func lookAway() { look = [] }
+    /// Another program has other blocks, also for an answer that is still on its way.
+    func lookAway() { (look, looks) = ([], looks + 1) }
 
     func ask(_ words: String, about sight: Sight) {
         let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
         guard isReady, !isThinking, !words.isEmpty else { return }
         talk.append(Line(isChild: true, text: words))
         (isThinking, look) = (true, [])
-        let days = Calendar.current.dateComponents([.day], from: Date(timeIntervalSince1970: 0), to: .now).day ?? 0
-        question = Task { [helper, setup] in
+        // From midnight to midnight where the child is.
+        let start = Calendar.current.startOfDay(for: Date(timeIntervalSince1970: 0))
+        let days = Calendar.current.dateComponents([.day], from: start, to: .now).day ?? 0
+        question = Task { [helper, setup, looks] in
             let answer = await helper.ask(
                 question: words, sight: sight, setup: setup, key: Key.read(for: setup) ?? "", day: UInt32(clamping: days))
             let asked = helper.asked()
@@ -91,7 +94,8 @@ final class Assistant {
             store.set(Int(asked.count), forKey: "ai.count")
             guard !Task.isCancelled else { return }
             talk.append(Line(isChild: false, text: answer.text))
-            (isThinking, look) = (false, answer.look)
+            isThinking = false
+            if looks == self.looks { look = answer.look }
         }
     }
 
@@ -111,9 +115,20 @@ final class Assistant {
         hasKey = false
     }
 
+    enum Check { case passed, failed, noPasscode }
+
     /// Face ID, Touch ID or the passcode of the device.
-    static func isGrownUp() async -> Bool {
-        (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "AI help is for a grown-up to set up.")) ?? false
+    func checkGrownUp() async -> Check {
+        do {
+            let reason = "AI help is for a grown-up to set up."
+            return try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) ? .passed : .failed
+        } catch LAError.passcodeNotSet {
+            // Nobody could turn it off again.
+            setup.isOn = false
+            return .noPasscode
+        } catch {
+            return .failed
+        }
     }
 }
 

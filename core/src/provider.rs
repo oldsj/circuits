@@ -9,8 +9,10 @@ use genai::chat::{ChatMessage, ChatOptions, ChatRequest, ReasoningEffort, StopRe
 use genai::resolver::{AuthData, Endpoint};
 use genai::{Client, ModelIden, ServiceTarget};
 
+use crate::guard::whole_sentences;
+
 /// Room for thinking and a short answer.
-const MAX_TOKENS: u32 = 2_000;
+const MAX_TOKENS: u32 = 4_000;
 const PATIENCE: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -57,7 +59,7 @@ impl Trouble {
     pub fn text(self) -> &'static str {
         match self {
             Self::Setup => {
-                "AI help isn’t set up right. A grown-up can check the address and the model."
+                "AI help isn’t set up right. A grown-up can check the key, the model and the address."
             }
             Self::Key => "The key doesn’t work. A grown-up can check it.",
             Self::TooMany => {
@@ -165,7 +167,12 @@ pub(crate) async fn ask(
     if matches!(reply.stop_reason, Some(StopReason::ContentFilter(_))) {
         return Err(Trouble::Refused);
     }
-    Ok(reply.first_text().unwrap_or_default().to_owned())
+    let text = reply.first_text().unwrap_or_default();
+    Ok(match reply.stop_reason {
+        // Cut off in the middle.
+        Some(StopReason::MaxTokens(_)) => whole_sentences(text).unwrap_or_default(),
+        _ => text.to_owned(),
+    })
 }
 
 #[cfg(test)]

@@ -6,12 +6,13 @@ struct AskView: View {
     @Environment(Assistant.self) private var assistant
     @Environment(Controller.self) private var controller
     @Environment(Library.self) private var library
+    @Environment(\.verticalSizeClass) private var height
     @State private var words = ""
     @FocusState private var isTyping: Bool
 
     var body: some View {
         VStack(spacing: 0) {
-            header
+            if !(isTyping && height == .compact) { header }
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {

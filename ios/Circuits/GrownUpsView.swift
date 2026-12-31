@@ -4,6 +4,7 @@ import SwiftUI
 /// The one page for grown-ups: what AI help is, and turning it on.
 struct GrownUpsView: View {
     @Environment(Assistant.self) private var assistant
+    @Environment(Controller.self) private var controller
     @Environment(\.dismiss) private var dismiss
     @State private var key = ""
     @State private var needsPasscode = false
@@ -60,7 +61,16 @@ struct GrownUpsView: View {
             .textInputAutocapitalization(.never)
             .navigationTitle("For grown-ups")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Stop", systemImage: "octagon.fill") { controller.stop() }
+                        .labelStyle(.titleAndIcon)
+                        .tint(Color.warning)
+                }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            // Its warning is on the screen below.
+            .onChange(of: controller.isLost) { if controller.isLost { dismiss() } }
             .onChange(of: provider) {
                 assistant.setup.model = provider.usualModel
                 (key, needsPasscode) = ("", false)
@@ -71,7 +81,7 @@ struct GrownUpsView: View {
     private func about(_ provider: Provider) -> String {
         switch provider {
         case .pretend: "A few fixed sentences in this app. Nothing is sent."
-        case .own: "Questions go to this server and to nobody else. It has to speak like OpenAI’s, as Ollama does."
+        case .own: "Questions go to this server and to nobody else. It has to speak like OpenAI’s, as Ollama does. On somebody else’s Wi-Fi, the same address can be another computer."
         default:
             "Questions go straight from this device to \(provider.company), whose rules hold for them. You pay \(provider.company) for them: set a limit there. The key stays in this device’s Keychain and isn’t shown again."
         }
