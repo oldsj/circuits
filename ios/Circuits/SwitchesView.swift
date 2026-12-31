@@ -6,6 +6,7 @@ struct SwitchesView: View {
     @Environment(Controller.self) private var controller
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.verticalSizeClass) private var height
+    @Environment(\.hasRoom) private var hasRoom
 
     var body: some View {
         GeometryReader { space in
@@ -14,7 +15,7 @@ struct SwitchesView: View {
             // In a compact width, Apple's split view leaves out its second half without a word.
             let canFold = width == .regular
             if isWide || canFold && space.isFolded {
-                Halves(isWide: isWide, canFold: canFold) { fitting(board) } second: { levels }
+                Halves(isWide: isWide, canFold: canFold) { fitting(board) } second: { fitting(levels(beside: !hasRoom)) }
             } else {
                 fitting(stack).padding(.horizontal, 16).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -36,16 +37,17 @@ struct SwitchesView: View {
     private var stack: some View {
         VStack(spacing: 12) {
             board
-            levels
+            levels(beside: true)
         }
     }
 
-    private var levels: some View {
-        HStack(spacing: 12) {
+    private func levels(beside: Bool) -> some View {
+        let layout = beside ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 24))
+        return layout {
             level(.d1d2)
             level(.d3d4)
         }
-        .frame(maxWidth: Self.widest)
+        .frame(maxWidth: widest)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
@@ -73,16 +75,16 @@ struct SwitchesView: View {
         .padding(height == .compact ? 10 : 14)
         .background(Color.board, in: .rect(cornerRadius: 28))
         .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(Color.onBlock.opacity(0.35), lineWidth: 2) }
-        .frame(maxWidth: Self.widest, maxHeight: Self.widest)
+        .frame(maxWidth: widest, maxHeight: widest)
     }
 
     /// Larger than this, a switch isn't easier to hit.
-    private static let widest: CGFloat = 560
+    private var widest: CGFloat { hasRoom ? 760 : 560 }
 
     /// Each pair of outputs shares one level. A has none.
     private func level(_ pair: Pair) -> some View {
         VStack(spacing: 6) {
-            Text(pair.name).font(.rounded(.subheadline)).foregroundStyle(Color.quiet)
+            Text(pair.name).font(.rounded(hasRoom ? .title3 : .subheadline)).foregroundStyle(Color.quiet)
             LevelSwitch(level: controller.outputs[pair], name: pair.name) { controller.set(pair, to: $0) }
         }
         .padding(10)
@@ -156,6 +158,8 @@ private struct OutputSnap: View {
     let output: Output
     @Environment(Controller.self) private var controller
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.hasRoom) private var hasRoom
+    @ScaledMetric(relativeTo: .largeTitle) private var large = 58
 
     /// Where this doesn't fit, the screen scrolls.
     private var least: CGFloat { textSize.isAccessibilitySize ? 100 : 68 }
@@ -166,8 +170,9 @@ private struct OutputSnap: View {
             controller.set(output, on: !on)
         } label: {
             VStack(spacing: 0) {
-                Text(output.name).font(.rounded(.largeTitle, .black))
-                Text(on ? "ON" : "OFF").font(.rounded(.headline))
+                Text(output.name)
+                    .font(hasRoom ? .system(size: large, weight: .black, design: .rounded) : .rounded(.largeTitle, .black))
+                Text(on ? "ON" : "OFF").font(.rounded(hasRoom ? .title2 : .headline))
             }
             .lineLimit(1)
             .minimumScaleFactor(0.4)
@@ -204,6 +209,7 @@ struct LevelSwitch: View {
     let level: Level
     let name: String
     let set: (Level) -> Void
+    @Environment(\.hasRoom) private var hasRoom
     @Namespace private var knob
 
     var body: some View {
@@ -221,9 +227,9 @@ struct LevelSwitch: View {
             set(place)
         } label: {
             Text(letter)
-                .font(.rounded(.title3, .heavy))
+                .font(.rounded(hasRoom ? .title : .title3, .heavy))
                 .foregroundStyle(level == place ? Color.plate : Color.quiet)
-                .frame(maxWidth: .infinity, minHeight: 46)
+                .frame(maxWidth: .infinity, minHeight: hasRoom ? 68 : 46)
                 .background {
                     if level == place { Capsule().fill(Color.ink).matchedGeometryEffect(id: "knob", in: knob) }
                 }

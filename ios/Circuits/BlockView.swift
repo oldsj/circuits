@@ -65,24 +65,27 @@ struct BlockRow: View {
 }
 
 extension EnvironmentValues {
-    /// Blocks take less room, for a narrow screen.
-    @Entry var isTight = false
+    @Entry var blockSize = BlockSize.medium
 }
+
+/// Small on a narrow screen, large on an iPad.
+enum BlockSize { case small, medium, large }
 
 struct BlockView: View {
     let block: Block
-    @Environment(\.isTight) private var isTight
+    @Environment(\.blockSize) private var size
+    @Environment(\.hasRoom) private var hasRoom
     var isPlaying = false
     /// In the palette: only what kind of block it is. Its choices would look like buttons there, and do nothing.
     var isNew = false
     var change: ((Block) -> Void)?
 
     var body: some View {
-        HStack(spacing: isTight ? 6 : isNew ? 8 : 10) { content }
-            .font(.rounded(isTight && isNew ? .headline : .title3))
+        HStack(spacing: size == .small ? 6 : isNew && size == .medium ? 8 : 10) { content }
+            .font(.rounded(size == .large ? .title2 : size == .small && isNew ? .headline : .title3))
             .foregroundStyle(isOutline ? Color.ink : Color.onBlock)
-            .padding(.horizontal, isTight ? 10 : isNew ? 12 : 14)
-            .frame(minHeight: isNew ? 48 : isTight ? 54 : 60)
+            .padding(.horizontal, size == .small ? 10 : size == .large ? 16 : isNew ? 12 : 14)
+            .frame(minHeight: size == .large || isNew && hasRoom ? 66 : isNew ? 48 : size == .small ? 54 : 60)
             .background(isOutline ? Color.plate : fill, in: shape)
             .overlay { if isOutline { shape.stroke(fill, lineWidth: 4) } }
             .overlay { if isPlaying { shape.stroke(Color.ink, lineWidth: 5) } }
@@ -208,7 +211,7 @@ struct BlockView: View {
             let less = ladder.last { $0 < value }
             let more = ladder.first { $0 > value }
             key("−", spoken: "Less") { less.map(set) }.disabled(less == nil)
-            Text(title).monospacedDigit().frame(minWidth: isTight ? 40 : 52)
+            Text(title).monospacedDigit().frame(minWidth: size == .small ? 40 : size == .large ? 60 : 52)
             key("+", spoken: "More") { more.map(set) }.disabled(more == nil)
         } else {
             chip(title)
@@ -222,8 +225,8 @@ struct BlockView: View {
     private func choice(_ title: String) -> some View {
         Text(title)
             .foregroundStyle(Color.onBlock)
-            .padding(.horizontal, isTight ? 8 : 12)
-            .frame(minWidth: 44, minHeight: 44)
+            .padding(.horizontal, size == .small ? 8 : 12)
+            .frame(minWidth: size == .large ? 50 : 44, minHeight: size == .large ? 50 : 44)
             .background(.white.opacity(0.6), in: .rect(cornerRadius: 12))
             .background(isOutline ? fill : .clear, in: .rect(cornerRadius: 12))
             .contentShape(.rect)

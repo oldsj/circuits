@@ -67,6 +67,11 @@ extension Container {
     var color: Color { self == .repeat ? Color(0xFF9DC4) : Color(0xA9B8FF) }
 }
 
+extension EnvironmentValues {
+    /// More room than on any iPhone, so what a child taps gets larger.
+    @Entry var hasRoom = false
+}
+
 extension Font {
     static func rounded(_ style: Font.TextStyle, _ weight: Font.Weight = .bold) -> Font {
         .system(style, design: .rounded, weight: weight)
