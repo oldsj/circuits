@@ -7,8 +7,12 @@ You need a Mac with Xcode, and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 
 ```sh
 .template/ios/check-start.sh                 # builds the app, starts it in a simulator, and shuts that down
+.template/ios/pictures.sh                    # pictures on a small and a large iPhone, and the iPhone Duo closed and open
 xcodegen generate --spec ios/project.yml     # makes the project for Xcode. Again after each change to project.yml
 ```
+
+**Before you design or change a screen,** read [design.md](design.md): Apple's rules as a short checklist, above all for the
+iPhone Duo.
 
 CI is this app's own.
 
@@ -179,6 +183,8 @@ line:
 | `SCHEME` | the `name` in `project.yml` | What to build |
 | `BEFORE_BUILD` | nothing | A script of the app's own that runs first, for example to build a core in Rust: `scripts/build-core.sh`. It gets the word `sim` or `device` |
 | `INFO_KEYS` | nothing | Keys that `Info.plist` must have in an archive: `"NSBluetoothAlwaysUsageDescription NSFaceIDUsageDescription"` |
-| `SIMULATOR` | `iPhone` | How the simulator's name starts, such as `iPad` |
+| `SIMULATOR` | `iPhone` | How the name of `check-start.sh`'s simulator starts, such as `iPad` |
+| `SMALL_IPHONE`, `LARGE_IPHONE` | the newest "e" and "Pro Max" | The iPhones for `pictures.sh`: `"iPhone SE (3rd generation)"` |
+| `PICTURE_ARGS` | nothing | What the app gets at its start for `pictures.sh`, for example to open another screen: `"-screen settings"` |
 
 The scripts build in `build/`. Git should ignore that, `*.xcodeproj` and `Local.xcconfig`.

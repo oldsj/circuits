@@ -27,9 +27,7 @@ export PATH
 action=${1:-}
 case $action in archive | testflight | install | sign) ;; *) stop "usage: .template/ios/device.sh sign|install|archive|testflight (testflight is unproven)" ;; esac
 
-# A busy Mac stops answering, also to whoever wants to stop the build.
-[ "$(sysctl -n vm.loadavg | awk '{ print int($2) }')" -lt 60 ] || stop "This Mac is too busy: its load is 60 or more. Try again later."
-[ "$(sysctl -n kern.memorystatus_level)" -ge 25 ] || stop "This Mac has too little free memory. Try again later."
+not_too_busy
 
 # All that `testflight` needs, before a long build. The file with the two IDs is read as text, never run.
 key_id='' issuer=''

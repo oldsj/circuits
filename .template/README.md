@@ -6,7 +6,7 @@ update touches it.
 
 - `agents.md`, `verify.md`: how agents work and prove a change, whatever the app. The app's `AGENTS.md` and verify skill
   add what is its own.
-- `ios/`: builds the iPhone app and puts it on a phone, and the settings that its `project.yml` includes.
+- `ios/`: builds the iPhone app, takes pictures of it and puts it on a phone, Apple's design rules, and the settings that its `project.yml` includes.
 - `lint.json`, `tsconfig.json`: the settings that `biome.json` and `tsconfig.json` can extend.
 
 CI is this app's own.

@@ -29,6 +29,8 @@ A page can't keep a key secret, so a feature with AI needs a server first.
   Never change anything in the owner's Apple account: capabilities are switched on there, by the owner.
 - **A change on the server that breaks older apps** raises `oldest_build` in the same pull request:
   [how](ios/README.md#when-the-app-is-too-old).
+- **Screens follow Apple's guidelines** on every iPhone, above all on the iPhone Duo, closed and open: the
+  [checklist](ios/design.md). After changing a screen, run `.template/ios/pictures.sh` on a Mac, once, and look at every picture.
 - **Never print or commit** the team, a device's identifier, a profile or a `Local.xcconfig`.
 - **A new permission or capability** is the owner's decision: say what it is for.
 - **Rust or Swift:** rules that have to be right, or that the server or an Android app needs too, go in a Rust core, joined to
