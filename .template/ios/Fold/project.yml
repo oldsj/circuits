@@ -1,0 +1,22 @@
+# Folds and unfolds the iPhone Duo's simulator, for pictures.sh. No part of any app: simctl can't fold, and a UI test can.
+name: Fold
+options:
+  deploymentTarget:
+    iOS: "27.1" # the first with an iPhone Duo
+targets:
+  Fold:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Fold.swift]
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: org.example.fold
+schemes:
+  Fold:
+    build:
+      targets:
+        Fold: [test]
+    test:
+      targets: [Fold]

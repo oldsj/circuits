@@ -1,8 +1,10 @@
 # shellcheck shell=sh disable=SC2034
-# Read by device.sh and check-start.sh, from the root of the repository. The settings and their defaults are in README.md.
+# Read by device.sh, check-start.sh and pictures.sh, from the root of the repository. The settings and their defaults are in
+# README.md.
 stop() { echo "$1" >&2; exit 1; }
 
 IOS_DIR=ios SCHEME='' BEFORE_BUILD='' INFO_KEYS='' SIMULATOR=iPhone
+SMALL_IPHONE='' LARGE_IPHONE='' PICTURE_ARGS=''
 # shellcheck source=/dev/null
 [ ! -f iphone.env ] || . ./iphone.env
 [ -f "$IOS_DIR/project.yml" ] || stop "There is no $IOS_DIR/project.yml. Set IOS_DIR in iphone.env."
@@ -42,3 +44,43 @@ read_settings() { # configuration
   product=$(value FULL_PRODUCT_NAME)
 }
 value() { printf '%s' "$settings" | jq -r --arg key "$1" '.[$key] // ""'; }
+
+# A busy Mac stops answering, also to whoever wants to stop the build.
+too_busy() { # sets $busy to the reason
+  busy=''
+  [ "$(sysctl -n vm.loadavg | awk '{ print int($2) }')" -lt 60 ] || busy="This Mac is too busy: its load is 60 or more."
+  [ "$(sysctl -n kern.memorystatus_level)" -ge 25 ] || busy="This Mac has too little free memory."
+  [ -n "$busy" ]
+}
+not_too_busy() { ! too_busy || stop "$busy Try again later."; }
+
+# Builds for the simulator, and says where the app is in $app and its bundle ID in $id.
+build_for_simulator() {
+  generate sim
+  read_settings Debug
+  lowest=$(value IPHONEOS_DEPLOYMENT_TARGET) sdk=$(value SDK_VERSION)
+  [ "$(printf '%s\n' "$lowest" "$sdk" | sort -V | head -1)" = "$lowest" ] ||
+    stop "The app needs iOS $lowest, and this Xcode only has $sdk. Use a newer Xcode, or lower deploymentTarget in project.yml."
+  xcode Debug -quiet build -destination 'generic/platform=iOS Simulator' ARCHS=arm64
+  app=build/Build/Products/Debug-iphonesimulator/$product
+  id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+}
+
+# One simulator at a time, and never one that somebody else is using.
+one_running() { xcrun simctl list devices booted | grep -q '(Booted)'; }
+none_running() {
+  ! one_running || stop "A simulator is already running. Try again when it's shut down."
+}
+
+# The one that this script started, and nobody else's. Whoever calls boot also sets: trap shut_down EXIT
+booted=''
+boot() { # the simulator's identifier
+  none_running
+  booted=$1
+  xcrun simctl boot "$1" || { booted='' && stop "The simulator didn't start."; }
+  xcrun simctl bootstatus "$1"
+}
+shut_down() {
+  [ -z "$booted" ] || xcrun simctl shutdown "$booted" 2>/dev/null || true
+  booted=''
+}
