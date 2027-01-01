@@ -19,8 +19,8 @@ more.
 `make check` checks the core. `make app` builds everything for the simulator, and `.template/ios/check-start.sh` also starts
 it there. The Xcode project comes from `ios/project.yml`.
 
-To sign and install, use `scripts/device.sh` and `scripts/other-mac.sh`. The ones in `.template/ios/` replace them once they
-have worked on a phone.
+To sign and install, and only with the owner's yes: `.template/ios/device.sh`, and `.template/ios/other-mac.sh` for a device
+plugged into another Mac.
 
 ## Rules
 

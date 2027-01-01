@@ -54,8 +54,8 @@ To open it in Xcode: `make project`, then `open ios/Circuits.xcodeproj`. Xcode d
 `make project` again after changing it, and after `make app`, which builds the core for the simulator only.
 
 To run it on your own iPhone or iPad, copy `ios/Config/Local.xcconfig.example` to `ios/Config/Local.xcconfig` and fill
-in your team and a bundle ID of your own. Then see `scripts/device.sh`, or `scripts/other-mac.sh` if the device is
-plugged into another Mac.
+in your team and a bundle ID of your own. Then see [Put it on your own iPhone or iPad](.template/ios/README.md), which also
+works with the device plugged into another Mac.
 
 ## License
 
